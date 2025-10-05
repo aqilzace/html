@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NotaKafa - Complete KAFA Learning Platform</title>
+  <script src="https://unpkg.com/vue@3.3.4/dist/vue.global.js"></script>
+  <script src="https://unpkg.com/vue-router@4.2.4/dist/vue-router.global.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+    [v-cloak] { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app" v-cloak></div>
+
+  <script>
+    const { createApp, ref, onMounted, onUnmounted, computed } = Vue;
+    const { createRouter, createMemoryHistory } = VueRouter;
+
+    // --- SVG Icons ---
+    const HomeIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>` };
+    const UserIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>` };
+    const SearchIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>` };
+    const MenuIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>`};
+    const PlayIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>`};
+    const SkipBackIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>`};
+    const SkipForwardIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>`};
+    const ShuffleIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" x2="21" y1="20" y2="3"/><polyline points="16 16 21 16 21 21"/><line x1="15" x2="21" y1="15" y2="21"/><line x1="4" x2="9" y1="4" y2="9"/></svg>`};
+    const RepeatIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`};
+    const VolumeIcon = { template: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`};
+
+
+    // --- Reusable Components ---
+    const AppButton = {
+      props: { variant: { type: String, default: 'default' }, size: { type: String, default: 'default' } },
+      template: `<button :class="buttonClass" @click="$emit('click', $event)"><slot></slot></button>`,
+      computed: {
+        buttonClass() {
+          const base = "inline-flex items-center justify-center rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2";
+          const variants = {
+            default: "bg-blue-600 text-white hover:bg-blue-700",
+            outline: "border border-gray-300 bg-white text-gray-700 hover:bg-gray-100",
+            ghost: "hover:bg-gray-100 text-gray-700"
+          };
+          const sizes = { default: "h-10 px-4 py-2", sm: "h-9 px-3 text-sm", icon: "h-10 w-10" };
+          return `${base} ${variants[this.variant]} ${sizes[this.size]}`;
+        }
+      }
+    };
+
+    const AppHeader = {
+      template: `
+        <header class="w-full py-4 px-6 bg-white border-b border-gray-200 sticky top-0 z-50">
+          <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <router-link to="/" class="text-2xl font-bold text-gray-900">NotaKafa</router-link>
+            <button class="border border-gray-300 rounded-full px-4 py-2 text-sm font-medium hover:bg-gray-50 flex items-center">
+              <span class="mr-2">👤</span> Login
+            </button>
+          </div>
+        </header>`
+    };
+    
+    // --- Page Components ---
+    const HomePage = {
+      setup() {
+        const timeLeft = ref({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        let intervalId = null;
+
+        const updateCountdown = () => {
+          const target = new Date('2025-11-17T08:00:00');
+          const now = new Date();
+          const diff = Math.max(0, target - now);
+          
+          timeLeft.value = {
+            days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+            hours: Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
+            minutes: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
+            seconds: Math.floor((diff % (1000 * 60)) / 1000)
+          };
+        };
+
+        onMounted(() => {
+          updateCountdown();
+          intervalId = setInterval(updateCountdown, 1000);
+        });
+
+        onUnmounted(() => {
+          if (intervalId) clearInterval(intervalId);
+        });
+
+        return { timeLeft };
+      },
+      template: `
+        <div class="min-h-screen bg-gray-50">
+          <main class="pb-12">
+            <!-- Welcome -->
+            <section class="text-center py-8 px-4">
+              <h2 class="text-3xl font-bold text-gray-900 mb-3">Selamat Datang ke NotaKafa! 👋</h2>
+              <p class="text-gray-600 max-w-2xl mx-auto">Platform KAFA #1 Malaysia 🥇 buat murajaah untuk semua subjek KAFA.</p>
+              <p class="text-sm text-gray-500 mt-2 flex items-center justify-center gap-2">
+                <span class="inline-block w-2 h-2 bg-green-500 rounded-full"></span>
+                Butiran Malaysia untuk Anak-Anak Malaysia 🇲🇾
+              </p>
+            </section>
+
+            <!-- Countdown -->
+            <div class="max-w-2xl mx-auto mb-8 px-4">
+              <div class="bg-gradient-to-br from-blue-200 via-purple-200 to-blue-300 rounded-3xl p-8 shadow-lg border-4 border-blue-400">
+                <div class="flex items-center justify-center gap-2 mb-4">
+                  <span class="text-2xl">🎓</span>
+                  <h3 class="text-xl font-bold text-gray-900">UPKK 2025 - Countdown 🎓</h3>
+                </div>
+                <p class="text-center text-sm text-gray-800 mb-6">Ujian Pencapaian Kelas KAFA Kebangsaan - 17-19 November 2025</p>
+                
+                <div class="grid grid-cols-4 gap-4 mb-6">
+                  <div class="bg-pink-200 border-2 border-pink-400 rounded-2xl p-4 text-center">
+                    <div class="text-3xl font-bold text-gray-900">{{ timeLeft.days }}</div>
+                    <div class="text-xs text-gray-800 mt-1">Hari</div>
+                  </div>
+                  <div class="bg-yellow-200 border-2 border-yellow-400 rounded-2xl p-4 text-center">
+                    <div class="text-3xl font-bold text-gray-900">{{ timeLeft.hours }}</div>
+                    <div class="text-xs text-gray-800 mt-1">Jam</div>
+                  </div>
+                  <div class="bg-lime-200 border-2 border-lime-400 rounded-2xl p-4 text-center">
+                    <div class="text-3xl font-bold text-gray-900">{{ timeLeft.minutes }}</div>
+                    <div class="text-xs text-gray-800 mt-1">Minit</div>
+                  </div>
+                  <div class="bg-green-200 border-2 border-green-400 rounded-2xl p-4 text-center">
+                    <div class="text-3xl font-bold text-gray-900">{{ timeLeft.seconds }}</div>
+                    <div class="text-xs text-gray-800 mt-1">Saat</div>
+                  </div>
+                </div>
+
+                <router-link to="/upkk-schedule">
+                  <button class="w-full bg-white/90 hover:bg-white text-gray-900 font-semibold rounded-full py-3">
+                    📅 Lihat Jadual Lengkap
+                  </button>
+                </router-link>
+              </div>
+            </div>
+
+            <!-- Learning Modules -->
+            <div class="max-w-7xl mx-auto px-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+              <!-- KAFADeck -->
+              <div class="bg-green-100 border-green-600 border-4 rounded-3xl p-6 shadow-lg">
+                <div class="flex items-center gap-3 mb-4">
+                  <div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md">
+                    <span class="text-2xl">⭐</span>
+                  </div>
+                  <h3 class="text-2xl font-bold text-gray-900">KAFADeck</h3>
+                </div>
+                <div class="mb-4">
+                  <span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">FLASHCARDS</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                  <router-link v-for="year in [1,2,3,4,5]" :key="year" :to="'/tahun/' + year">
+                     <div :class="['rounded-xl p-3 border-2 border-black/10 cursor-pointer hover:scale-105 transition-transform', year < 3 ? 'bg-blue-200' : year < 5 ? 'bg-purple-200' : 'bg-yellow-200']">
+                      <div class="font-semibold text-gray-900 text-sm">Tahun {{ year }}</div>
+                      <div class="text-xs text-gray-700">6 subjek</div>
+                    </div>
+                  </router-link>
+                </div>
+              </div>
+
+              <!-- JAWIDeck -->
+              <router-link to="/jawi-deck" class="block bg-cyan-100 border-cyan-600 border-4 rounded-3xl p-6 shadow-lg hover:scale-105 transition-transform">
+                <div class="flex items-center gap-3 mb-4">
+                  <div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md"><span class="text-2xl">📖</span></div>
+                  <h3 class="text-2xl font-bold text-gray-900">JAWIDeck</h3>
+                </div>
+                <div class="mb-4"><span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">ABJAD A-Z</span></div>
+                <p class="text-sm text-gray-700 mb-3">Belajar ejaan jawi dengan huruf A-Z dalam aksara!</p>
+                <ul class="text-xs text-gray-600 space-y-1"><li>✓ 26 huruf A-Z lengkap</li><li>✓ Contoh aksara atanam</li><li>✓ ATHA EKC, DVO & lagi</li></ul>
+              </router-link>
+
+              <!-- ARABDeck -->
+              <router-link to="/arab-deck" class="block bg-orange-100 border-orange-600 border-4 rounded-3xl p-6 shadow-lg hover:scale-105 transition-transform">
+                <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md"><span class="text-2xl">🌍</span></div><h3 class="text-2xl font-bold text-gray-900">ARABDeck</h3></div>
+                <div class="mb-4"><span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">VOCABULARY</span></div>
+                <p class="text-sm text-gray-700 mb-3">Belajar kata kata Arab dengan maksud & format yang best!</p>
+                <ul class="text-xs text-gray-600 space-y-1"><li>✓ Warna maknuah & kemeroh</li><li>✓ Pakanan sakinah & Nazrah</li><li>✓ Wushu & jam lapat</li></ul>
+              </router-link>
+
+              <!-- KAFAMusic -->
+               <router-link to="/kafa-music" class="block bg-purple-100 border-purple-600 border-4 rounded-3xl p-6 shadow-lg hover:scale-105 transition-transform">
+                <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md"><span class="text-2xl">🎵</span></div><h3 class="text-2xl font-bold text-gray-900">KAFAMusic</h3></div>
+                <div class="mb-4"><span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">AUDIO</span></div>
+                <p class="text-sm text-gray-700 mb-3">Dengar lagu-catchy untuk bantu hafaz semua subjek KAFA!</p>
+                <ul class="text-xs text-gray-600 space-y-1"><li>✓ Mudah ingat dengan mina</li><li>✓ Aktifkan ingat dual</li><li>✓ Belajar giat artwork</li></ul>
+              </router-link>
+
+              <!-- KAFAStory -->
+              <router-link to="/kafa-story" class="block bg-pink-100 border-pink-600 border-4 rounded-3xl p-6 shadow-lg hover:scale-105 transition-transform">
+                <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md"><span class="text-2xl">📖</span></div><h3 class="text-2xl font-bold text-gray-900">KAFAStory</h3></div>
+                <div class="mb-4"><span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">CERITA</span></div>
+                <p class="text-sm text-gray-700 mb-3">Dengar cerita via enteng Sirah Nabi dan perjacisara Islami!</p>
+                <ul class="text-xs text-gray-600 space-y-1"><li>✓ Mudah fahami konteks</li><li>✓ Imaginasi & visualisasi</li><li>✓ Senttuk emosi & hati</li></ul>
+              </router-link>
+
+              <!-- KAFAHafaz -->
+              <router-link to="/kafa-hafaz" class="block bg-indigo-100 border-indigo-600 border-4 rounded-3xl p-6 shadow-lg hover:scale-105 transition-transform">
+                <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md"><span class="text-2xl">🧠</span></div><h3 class="text-2xl font-bold text-gray-900">KAFAHafaz</h3></div>
+                <div class="mb-4"><span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">HAFALAN</span></div>
+                <p class="text-sm text-gray-700 mb-3">Hafal surah-surrah lengkap dengan transliterasi dan terjemahan!</p>
+                <ul class="text-xs text-gray-600 space-y-1"><li>✓ 21 surah pendek pilihan</li><li>✓ Track progress hafalan</li><li>✓ Transliterasi & makna</li></ul>
+              </router-link>
+
+              <!-- KAFAQuiz -->
+              <router-link to="/kafa-quiz" class="block bg-blue-100 border-blue-700 border-4 rounded-3xl p-6 shadow-lg hover:scale-105 transition-transform">
+                <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md"><span class="text-2xl">🎯</span></div><h3 class="text-2xl font-bold text-gray-900">KAFAQuiz</h3></div>
+                <div class="mb-4"><span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">QUIZ</span></div>
+                <p class="text-sm text-gray-700 mb-3">Uji pemahaman dengan kuis interaktif dan menarik tambagaan!</p>
+                <ul class="text-xs text-gray-600 space-y-1"><li>✓ Kuis Interaktif semua subjek</li><li>✓ Monitor kempejuan dan prestasi</li><li>✓ Share result ke Whatsapp</li></ul>
+              </router-link>
+
+              <!-- KAFAJawi -->
+              <router-link to="/kafa-jawi" class="block bg-yellow-100 border-yellow-700 border-4 rounded-3xl p-6 shadow-lg hover:scale-105 transition-transform">
+                <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 bg-white rounded-xl flex items-center justify-center shadow-md"><span class="text-2xl">✍️</span></div><h3 class="text-2xl font-bold text-gray-900">KAFAJawi</h3></div>
+                <div class="mb-4"><span class="inline-block bg-white/80 text-gray-900 border border-gray-300 px-3 py-1 rounded-full text-sm font-semibold">JAWI</span></div>
+                <p class="text-sm text-gray-700 mb-3">Susun huruf jawi jadi perkataan yang betul! Game interaktif untuk latihan tulisan Jawi.</p>
+                <ul class="text-xs text-gray-600 space-y-1"><li>✓ 9 level kesukaran berbeza</li><li>✓ Latih ingatan dan hafalan</li></ul>
+              </router-link>
+            </div>
+
+            <!-- Bonus Sections -->
+            <div class="max-w-5xl mx-auto px-4 grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+              <div class="bg-pink-100 border-pink-300 border-4 rounded-3xl p-6 shadow-lg">
+                <div class="flex items-center gap-2 mb-4"><span class="text-xl">📋</span><h3 class="text-lg font-bold text-gray-900">BONUS: 217 Printable Visual Notes</h3></div>
+                <div class="bg-white/60 rounded-2xl p-4 mb-4 min-h-[200px] flex items-center justify-center"><div class="text-center text-gray-500"><div class="text-6xl mb-2">📋</div><p class="text-sm">Visual Notes Preview</p></div></div>
+                <p class="text-sm text-gray-800 mb-4 text-center">Download 217 Visual Notes yang boleh di print untuk sticky notes exclusive, wall chart, mini cards dan lain-lain! 🎨</p>
+                <a href="https://drive.google.com/drive/folders/1ilBvUoG007hYVy3kQS10DR1MrIB7nGfU?usp=sharing" target="_blank" rel="noopener noreferrer">
+                  <button class="w-full bg-green-400 hover:bg-green-500 text-gray-900 font-semibold rounded-full py-3">⬇️ Download 217 Visual Notes (FREE)</button>
+                </a>
+                <p class="text-xs text-gray-600 mt-3 text-center">Semua bahan ini disediakan dengan percuma untuk membantu pembelajaran anda! 🎁</p>
+              </div>
+
+              <div class="bg-cyan-100 border-cyan-300 border-4 rounded-3xl p-6 shadow-lg">
+                <div class="flex items-center gap-2 mb-4"><span class="text-xl">🎯</span><h3 class="text-lg font-bold text-gray-900">BONUS: Soalan Percubaan UPKK</h3></div>
+                <div class="bg-white/60 rounded-2xl p-4 mb-4 min-h-[200px] flex items-center justify-center"><div class="text-center text-gray-500"><div class="text-6xl mb-2">🎯</div><p class="text-sm">UPKK Questions</p></div></div>
+                <p class="text-sm text-gray-800 mb-4 text-center">Apa soalan kemakngaan dengan standard UPKK? Practice makes perfect! Lebih soalan untuk membantu dibah pertubahan 📚</p>
+                <a href="https://drive.google.com/drive/folders/1Y-tR6h3ocVYs-PcYaN2Dvb9XAnO1mrXi?usp=sharing" target="_blank" rel="noopener noreferrer">
+                  <button class="w-full bg-green-400 hover:bg-green-500 text-gray-900 font-semibold rounded-full py-3">⬇️ Download Soalan UPKK (FREE)</button>
+                </a>
+                <p class="text-xs text-gray-600 mt-3 text-center">Semua bahan ini disediakan dengan percuma untuk membantu pembelajaran anda! 🎁</p>
+              </div>
+            </div>
+
+            <!-- Free Tools -->
+            <section class="max-w-5xl mx-auto px-4 mb-12">
+              <div class="bg-yellow-100 border-4 border-yellow-300 rounded-3xl p-8 shadow-lg">
+                <div class="flex items-center justify-center gap-2 mb-6"><span class="text-2xl">🎁</span><h3 class="text-2xl font-bold text-gray-900">Bonus Tools (Free Access)</h3></div>
+                <p class="text-center text-gray-800 mb-6">Extra tools untuk enhance learning experience!</p>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                  <router-link to="/parent-guide" class="block bg-pink-200 border-pink-400 border-3 rounded-2xl p-6 text-center shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer"><div class="w-16 h-16 bg-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm"><span class="text-3xl">👨‍👩‍👧‍👦</span></div><h4 class="font-bold text-gray-900">Parent Guide</h4></router-link>
+                  <router-link to="/kafa-guide" class="block bg-blue-200 border-blue-400 border-3 rounded-2xl p-6 text-center shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer"><div class="w-16 h-16 bg-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm"><span class="text-3xl">📖</span></div><h4 class="font-bold text-gray-900">KAFA Guide</h4></router-link>
+                  <router-link to="/zikir-app" class="block bg-purple-200 border-purple-400 border-3 rounded-2xl p-6 text-center shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer"><div class="w-16 h-16 bg-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm"><span class="text-3xl">📱</span></div><h4 class="font-bold text-gray-900">ZikirApp</h4></router-link>
+                  <router-link to="/kamus-mini" class="block bg-green-200 border-green-400 border-3 rounded-2xl p-6 text-center shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer"><div class="w-16 h-16 bg-white rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm"><span class="text-3xl">📚</span></div><h4 class="font-bold text-gray-900">Kamus Mini</h4></router-link>
+                </div>
+                <div class="bg-yellow-200 border-2 border-yellow-400 rounded-2xl p-4 text-center"><p class="text-sm text-gray-800">💡 Tip: Bonus lebih akan buka dalam tab baharu untuk akses mudah!</p></div>
+              </div>
+            </section>
+          </main>
+        </div>`
+    };
+
+    const JAWIDeckPage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-cyan-100 to-blue-100 border-4 border-primary/20 rounded-3xl p-8 mb-8">
+              <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">📝 JAWIDeck 📚</h1>
+                <p class="text-lg text-gray-800 font-semibold mb-2">✍️ Pilih Topik Pembelajaran Jawi 📖</p>
+                <p class="text-sm text-gray-700">Setiap topik ada deck cards yang berbeza untuk pembelajaran berperingkat!</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+              <div class="bg-cyan-200 border-4 border-cyan-400 rounded-3xl p-8 text-center hover:scale-105 transition-transform">
+                <div class="bg-white rounded-2xl p-4 w-20 h-20 mx-auto mb-4 flex items-center justify-center"><span class="text-3xl">🔤</span></div>
+                <h3 class="text-2xl font-bold text-gray-900 mb-2">Akronim A-Z</h3>
+                <p class="text-gray-700 mb-1">26 cards</p>
+                <p class="text-sm text-gray-800">Belajar ejaan huruf A-Z dalam akronim</p>
+              </div>
+              <div class="bg-purple-200 border-4 border-purple-400 rounded-3xl p-8 text-center hover:scale-105 transition-transform">
+                <div class="bg-white rounded-2xl p-4 w-20 h-20 mx-auto mb-4 flex items-center justify-center"><span class="text-3xl">🗣️</span></div>
+                <h3 class="text-2xl font-bold text-gray-900 mb-2">Suku Kata Vokal</h3>
+                <p class="text-gray-700 mb-1">45 cards</p>
+                <p class="text-sm text-gray-800">Belajar suku kata dengan vokal A, I, U, E & O</p>
+              </div>
+            </div>
+            <div class="bg-cyan-50 border-4 border-cyan-200 rounded-3xl p-6 mb-8">
+              <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">📝 Kenapa Belajar Jawi Penting? 📚</h2>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">📜</div><h4 class="font-bold text-gray-900 mb-1">Warisan</h4><p class="text-xs text-gray-700">Budaya Melayu</p></div>
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">👥</div><h4 class="font-bold text-gray-900 mb-1">Agama</h4><p class="text-xs text-gray-700">Baca kitab Islam</p></div>
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🧠</div><h4 class="font-bold text-gray-900 mb-1">Kognitif</h4><p class="text-xs text-gray-700">Latih otak</p></div>
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🎯</div><h4 class="font-bold text-gray-900 mb-1">Identiti</h4><p class="text-xs text-gray-700">Bangsa Melayu</p></div>
+              </div>
+            </div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6">
+              <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">🎨 🎯 Pro Tips Belajar Jawi!</h2>
+              <div class="space-y-3">
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">🔤</span><div><p class="text-gray-900 font-semibold">Mula dengan Akronim:</p><p class="text-sm text-gray-700">Belajar A-Z dulu untuk asas kuat</p></div></div>
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">✍️</span><div><p class="text-gray-900 font-semibold">Suku Kata Vokal:</p><p class="text-sm text-gray-700">Gabung huruf dengan vokal untuk bina perkataan</p></div></div>
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">⏰</span><div><p class="text-gray-900 font-semibold">Daily practice:</p><p class="text-sm text-gray-700">15 minit sehari lebih baik dari 2 jam sekali!</p></div></div>
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">🎮</span><div><p class="text-gray-900 font-semibold">Make it fun:</p><p class="text-sm text-gray-700">Guna games dan flashcards untuk seronok belajar</p></div></div>
+              </div>
+            </div>
+        </main>`
+    };
+    
+    const ARABDeckPage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+             <div class="bg-gradient-to-br from-peach-100 to-orange-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+                <div class="text-center mb-6">
+                    <h1 class="text-3xl font-bold text-gray-900 mb-2">🌍 ARABDeck 📚</h1>
+                    <p class="text-lg text-gray-800/80 font-semibold mb-2">🗣️ Kosa Kata Bahasa Arab KAFA 📖</p>
+                    <p class="text-sm text-gray-700/70">Pilih topik untuk mula belajar vocabulary Arab!</p>
+                </div>
+            </div>
+            <div class="bg-peach-50 border-4 border-peach-200 rounded-3xl p-6 mb-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-4">📚 Topik Tersedia:</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="bg-pink-200 border-2 border-pink-400 rounded-xl p-4 text-center hover:scale-105 transition-transform"><div class="text-3xl mb-2">🎨</div><h3 class="font-bold text-gray-900 mb-1">Warna</h3><p class="text-xs text-gray-700/70 mb-1">11 cards</p><p class="text-xs text-gray-800/80">Maksud & Feminine</p></div>
+                    <div class="bg-purple-200 border-2 border-purple-400 rounded-xl p-4 text-center hover:scale-105 transition-transform"><div class="text-3xl mb-2">🍎</div><h3 class="font-bold text-gray-900 mb-1">Pakaian</h3><p class="text-xs text-gray-700/70 mb-1">18 cards</p><p class="text-xs text-gray-800/80">Item dalam bilik</p></div>
+                    <div class="bg-cyan-200 border-2 border-cyan-400 rounded-xl p-4 text-center hover:scale-105 transition-transform"><div class="text-3xl mb-2">⏰</div><h3 class="font-bold text-gray-900 mb-1">Waktu</h3><p class="text-xs text-gray-700/70 mb-1">23 cards</p><p class="text-xs text-gray-800/80">Hari, Bulan, Masa</p></div>
+                    <div class="bg-yellow-200 border-2 border-yellow-400 rounded-xl p-4 text-center hover:scale-105 transition-transform"><div class="text-3xl mb-2">🏫</div><h3 class="font-bold text-gray-900 mb-1">Di Sekolah</h3><p class="text-xs text-gray-700/70 mb-1">16 cards</p><p class="text-xs text-gray-800/80">Alat tulis & Ruang</p></div>
+                    <div class="bg-green-200 border-2 border-green-400 rounded-xl p-4 text-center hover:scale-105 transition-transform"><div class="text-3xl mb-2">🏠</div><h3 class="font-bold text-gray-900 mb-1">Di Rumah</h3><p class="text-xs text-gray-700/70 mb-1">42 cards</p><p class="text-xs text-gray-800/80">Ruang & Perabot</p></div>
+                    <div class="bg-pink-200 border-2 border-pink-400 rounded-xl p-4 text-center hover:scale-105 transition-transform"><div class="text-3xl mb-2">📝</div><h3 class="font-bold text-gray-900 mb-1">Kata Kerja</h3><p class="text-xs text-gray-700/70 mb-1">44 cards</p><p class="text-xs text-gray-800/80">Tindakan & Gerakan</p></div>
+                    <div class="bg-green-200 border-2 border-green-400 rounded-xl p-4 text-center hover:scale-105 transition-transform"><div class="text-3xl mb-2">✈️</div><h3 class="font-bold text-gray-900 mb-1">Haiwan</h3><p class="text-xs text-gray-700/70 mb-1">44 cards</p><p class="text-xs text-gray-800/80">Haiwan Peliharaan & Liar</p></div>
+                </div>
+            </div>
+            <div class="bg-cyan-50 border-4 border-cyan-200 rounded-3xl p-6 mb-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-4">🌍 Maskulin & Feminin dalam Bahasa Arab 📚</h2>
+                <div class="bg-white rounded-xl p-4 mb-4"><p class="text-gray-800/80 mb-3"><span class="font-bold">"Maskulin"</span> = muzakkar, <span class="font-bold">"Feminin"</span> = muannath. Dalam bahasa Arab, setiap <span class="font-bold">kata nama</span> ada jantina (ustadah-ah tidak bukan pasal gender manusia, tapi itu rule bahasa jantina kata!)</p><div class="space-y-3"><div class="bg-cyan-50 rounded-lg p-3"><p class="font-bold text-gray-900 mb-1">💡 How to spot cepat:</p><div class="text-sm text-gray-800/80 space-y-1"><p><span class="font-bold">1. Hulung ×</span> (asanya feminin)</p><p class="mr-4">Contoh: بنت، قلم، بنات</p><p><span class="font-bold">2. Kalau tak ada ×</span>, seketulya maskulin</p><p class="mr-4">Contoh: كتاب، بيت، ولد</p><p><span class="font-bold">3. Ada segelintir feminin tanpa × macam,</span> abaikan dulu. Untuk UPKK, <span class="font-bold">taran</span> دلو</p></div></div></div></div>
+                <div class="bg-yellow-100 rounded-xl p-4 mb-4"><h3 class="font-bold text-gray-900 mb-2">🎨 Kenapa penting untuk ARABDeck warna:</h3><div class="space-y-2 text-sm text-gray-800/80"><div class="flex items-start gap-2"><span class="font-bold">💡</span><p><span class="font-bold">Kata sama maskulin guna warna maskulin.</span></p></div><p class="mr-6">Example: أحمر تبني (merah putih) [feminin]</p><div class="flex items-start gap-2"><span class="font-bold">💡</span><p><span class="font-bold">Kata nama feminin guna warna feminin.</span></p></div><p class="mr-6">Example: ⟨ حَمْرَاءُ ⟩ تابا رَخْرَاءُ [feminin]</p></div></div>
+            </div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6">
+                <h2 class="text-xl font-bold text-gray-900 mb-4">🎯 📚 Tip untuk guru dan pelajar UPKK:</h2>
+                <div class="space-y-3"><div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-xl">📖</span><p class="text-sm text-gray-800/80"><span class="font-bold">Mampak × all hujung,</span> pilih warna feminin.</p></div><div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-xl">✅</span><p class="text-sm text-gray-800/80"><span class="font-bold">Tak nampak ×,</span> default maskulin.</p></div></div>
+            </div>
+        </main>`
+    };
+    
+    const KAFAMusicPage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+          <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+          <div class="bg-gradient-to-br from-purple-100 to-pink-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+            <div class="text-center mb-6">
+              <h1 class="text-3xl font-bold text-gray-900 mb-2">🎵 Jom Lagu KAFA 🎧</h1>
+              <p class="text-lg text-gray-800/80 font-semibold mb-2">🎵 Audio pembelajaran yang membantu hafalan! 🎧</p>
+              <p class="text-sm text-gray-700/70">Pilih subjek untuk dengar lagu-lagu catchy yang membantu hafalan!</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="bg-pink-200 border-4 border-pink-400 rounded-3xl p-8 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-20 h-20 mx-auto mb-4 flex items-center justify-center"><span class="text-3xl">❤️</span></div><h3 class="text-2xl font-bold text-gray-900 mb-2">Adab</h3><p class="text-gray-700/70 mb-1">34 lagu</p><p class="text-sm text-gray-800/80">Akhlak & Etika Harian</p></div>
+            <div class="bg-cyan-200 border-4 border-cyan-400 rounded-3xl p-8 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-20 h-20 mx-auto mb-4 flex items-center justify-center"><span class="text-3xl">💙</span></div><h3 class="text-2xl font-bold text-gray-900 mb-2">Akidah</h3><p class="text-gray-700/70 mb-1">33 lagu</p><p class="text-sm text-gray-800/80">Rukun Iman & Sifat Allah</p></div>
+            <div class="bg-purple-200 border-4 border-purple-400 rounded-3xl p-8 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-20 h-20 mx-auto mb-4 flex items-center justify-center"><span class="text-3xl">🕌</span></div><h3 class="text-2xl font-bold text-gray-900 mb-2">Ibadah</h3><p class="text-gray-700/70 mb-1">27 lagu</p><p class="text-sm text-gray-800/80">Solat, Puasa & Ibadah</p></div>
+            <div class="bg-green-200 border-4 border-green-400 rounded-3xl p-8 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-20 h-20 mx-auto mb-4 flex items-center justify-center"><span class="text-3xl">⭐</span></div><h3 class="text-2xl font-bold text-gray-900 mb-2">Sirah</h3><p class="text-gray-700/70 mb-1">29 lagu</p><p class="text-sm text-gray-800/80">Kisah Nabi & Sahabah</p></div>
+          </div>
+          <div class="bg-cyan-50 border-4 border-cyan-200 rounded-3xl p-6 mb-8">
+            <h2 class="text-xl font-bold text-gray-900 mb-4">🎧 Kenapa Lagu Membantu Belajar? 🎵</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🎵</div><h4 class="font-bold text-gray-900 mb-1">Mudah Ingat</h4><p class="text-xs text-gray-700/70">Ritma bantu hafalan</p></div>
+              <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🧠</div><h4 class="font-bold text-gray-900 mb-1">Aktif Otak</h4><p class="text-xs text-gray-700/70">Rangsang memori</p></div>
+              <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">😊</div><h4 class="font-bold text-gray-900 mb-1">Belajar Fun</h4><p class="text-xs text-gray-700/70">Seronok & engaging</p></div>
+              <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🔁</div><h4 class="font-bold text-gray-900 mb-1">Ulang Kaji</h4><p class="text-xs text-gray-700/70">Dengar berulang</p></div>
+            </div>
+          </div>
+          <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6">
+            <h2 class="text-xl font-bold text-gray-900 mb-4">🎵 😊 Pro Tips Audio Learning!</h2>
+            <div class="space-y-3">
+              <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">🚗</span><div><p class="text-gray-900 font-semibold">Dalam kereta:</p><p class="text-sm text-gray-700/70">Perfect time untuk dengar sambil dalam perjalanan</p></div></div>
+              <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">🍽️</span><div><p class="text-gray-900 font-semibold">Masa makan:</p><p class="text-sm text-gray-700/70">Background music yang santai untuk keluarga</p></div></div>
+              <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">😴</span><div><p class="text-gray-900 font-semibold">Sebelum tidur:</p><p class="text-sm text-gray-700/70">Lagu yang menenangkan untuk mudah hafal</p></div></div>
+              <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">📚</span><div><p class="text-gray-900 font-semibold">Study session:</p><p class="text-sm text-gray-700/70">Combine dengan KAFADeck untuk double impact!</p></div></div>
+            </div>
+          </div>
+        </main>`
+    };
+    
+    const KAFAStoryPage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-purple-100 to-blue-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+              <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">🌙 KAFAStory ⭐</h1>
+                <p class="text-lg text-gray-800/80 font-semibold mb-2">📖 Cerita interaktif yang mengajar nilai-nilai Islami 📚</p>
+                <p class="text-sm text-gray-700/70">Dengar kisah-kisah menarik tentang Sirah Nabi dan pembelajaran Islam</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+              <div class="bg-green-200 border-4 border-green-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">⛰️</span></div><h3 class="text-xl font-bold text-gray-900 mb-2">Cerita Tahun 1</h3><p class="text-gray-700/70 mb-1">72 cerita</p><p class="text-sm text-gray-800/80">Foundation stories</p></div>
+              <div class="bg-cyan-200 border-4 border-cyan-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">📘</span></div><h3 class="text-xl font-bold text-gray-900 mb-2">Cerita Tahun 2</h3><p class="text-gray-700/70 mb-1">54 cerita</p><p class="text-sm text-gray-800/80">Character building</p></div>
+              <div class="bg-purple-200 border-4 border-purple-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">👑</span></div><h3 class="text-xl font-bold text-gray-900 mb-2">Cerita Tahun 3</h3><p class="text-gray-700/70 mb-1">53 cerita</p><p class="text-sm text-gray-800/80">Values & wisdom</p></div>
+              <div class="bg-pink-200 border-4 border-pink-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">📕</span></div><h3 class="text-xl font-bold text-gray-900 mb-2">Cerita Tahun 4</h3><p class="text-gray-700/70 mb-1">46 cerita</p><p class="text-sm text-gray-800/80">Advanced lessons</p></div>
+              <div class="bg-yellow-200 border-4 border-yellow-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">📙</span></div><h3 class="text-xl font-bold text-gray-900 mb-2">Cerita Tahun 5</h3><p class="text-gray-700/70 mb-1">63 cerita</p><p class="text-sm text-gray-800/80">Leadership & legacy</p></div>
+            </div>
+            <div class="bg-pink-50 border-4 border-pink-200 rounded-3xl p-6 mb-8">
+              <h2 class="text-xl font-bold text-gray-900 mb-4">📖 Kenapa Cerita Membantu Belajar? ❤️</h2>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">📚</div><h4 class="font-bold text-gray-900 mb-1">Mudah Faham</h4><p class="text-xs text-gray-700/70">Konteks & sejarah</p></div>
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🎭</div><h4 class="font-bold text-gray-900 mb-1">Imaginasi Aktif</h4><p class="text-xs text-gray-700/70">Visualisasi cerita</p></div>
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">❤️</div><h4 class="font-bold text-gray-900 mb-1">Sentuh Emosi</h4><p class="text-xs text-gray-700/70">Hayati pengalaman</p></div>
+                <div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">☀️</div><h4 class="font-bold text-gray-900 mb-1">Nilai Murni</h4><p class="text-xs text-gray-700/70">Pengajaran Islam</p></div>
+              </div>
+            </div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6">
+              <h2 class="text-xl font-bold text-gray-900 mb-4">😊 ⏰ Pro Tips Story Learning!</h2>
+              <div class="space-y-3">
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">😴</span><div><p class="text-gray-900 font-semibold">Sebelum tidur:</p><p class="text-sm text-gray-700/70">Perfect time untuk cerita yang menenangkan</p></div></div>
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">👨‍👩‍👧‍👦</span><div><p class="text-gray-900 font-semibold">Family time:</p><p class="text-sm text-gray-700/70">Dengar bersama untuk bonding dan discussion</p></div></div>
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">🔁</span><div><p class="text-gray-900 font-semibold">Ulang kaji:</p><p class="text-sm text-gray-700/70">Dengar berulang untuk deeper understanding</p></div></div>
+                <div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">🎧</span><div><p class="text-gray-900 font-semibold">Active listening:</p><p class="text-sm text-gray-700/70">Bincang apa yang dipelajari selepas dengar!</p></div></div>
+              </div>
+            </div>
+        </main>`
+    };
+    
+    const KAFAHafazPage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-lavender-100 to-purple-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+                <div class="text-center mb-6"><h1 class="text-3xl font-bold text-gray-900 mb-2">👑 KAFAHafaz ⭐</h1><p class="text-lg text-gray-800/80 font-semibold mb-2">📿 Hafal Surah-Surah Pendek dengan Mudah! ✨</p><p class="text-sm text-gray-700/70">Koleksi surah-surah pendek yang wajib dihafal untuk pelajar KAFA</p></div>
+                <div class="bg-white/60 rounded-2xl p-4 text-center"><p class="text-gray-800/80 font-semibold">🔊 📿 Setiap surah ada audio bacaan untuk bantu hafalan!</p></div>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+                <div class="bg-purple-200 border-2 border-purple-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-Ma'un</h3><p class="text-xs text-gray-700/70">الماعون</p><p class="text-xs text-gray-600/60">7 ayat</p></div>
+                <div class="bg-green-200 border-2 border-green-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Quraisy</h3><p class="text-xs text-gray-700/70">قريش</p><p class="text-xs text-gray-600/60">4 ayat</p></div>
+                <div class="bg-peach-200 border-2 border-peach-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-Fil</h3><p class="text-xs text-gray-700/70">الفيل</p><p class="text-xs text-gray-600/60">5 ayat</p></div>
+                <div class="bg-yellow-200 border-2 border-yellow-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-Humezah</h3><p class="text-xs text-gray-700/70">الهمزة</p><p class="text-xs text-gray-600/60">9 ayat</p></div>
+                <div class="bg-cyan-200 border-2 border-cyan-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-'Asr</h3><p class="text-xs text-gray-700/70">العصر</p><p class="text-xs text-gray-600/60">3 ayat</p></div>
+                <div class="bg-pink-200 border-2 border-pink-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">At-Takathur</h3><p class="text-xs text-gray-700/70">التكاثر</p><p class="text-xs text-gray-600/60">8 ayat</p></div>
+                <div class="bg-purple-200 border-2 border-purple-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-Qari'ah</h3><p class="text-xs text-gray-700/70">القارعة</p><p class="text-xs text-gray-600/60">11 ayat</p></div>
+                <div class="bg-green-200 border-2 border-green-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-'Adiyat</h3><p class="text-xs text-gray-700/70">العاديات</p><p class="text-xs text-gray-600/60">11 ayat</p></div>
+                <div class="bg-cyan-200 border-2 border-cyan-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Az-Zalzalah</h3><p class="text-xs text-gray-700/70">الزلزلة</p><p class="text-xs text-gray-600/60">8 ayat</p></div>
+                <div class="bg-pink-200 border-2 border-pink-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-Bayyineh</h3><p class="text-xs text-gray-700/70">البينة</p><p class="text-xs text-gray-600/60">8 ayat</p></div>
+                <div class="bg-yellow-200 border-2 border-yellow-400 rounded-2xl p-4 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-xl p-2 w-12 h-12 mx-auto mb-2 flex items-center justify-center"><span class="text-xl">📖</span></div><h3 class="text-sm font-bold text-gray-900">Al-Qadr</h3><p class="text-xs text-gray-700/70">القدر</p><p class="text-xs text-gray-600/60">5 ayat</p></div>
+            </div>
+            <div class="bg-cyan-50 border-4 border-cyan-200 rounded-3xl p-6 mb-8"><h2 class="text-xl font-bold text-gray-900 mb-4">📚 Kenapa Hafal Surah Pendek? ❤️</h2><div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"><div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🙏</div><h4 class="font-bold text-gray-900 mb-1">Untuk Solat</h4><p class="text-xs text-gray-700/70">Bacaan wajib</p></div><div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">🧠</div><h4 class="font-bold text-gray-900 mb-1">Latih Memory</h4><p class="text-xs text-gray-700/70">Kuatkan hafalan</p></div><div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">📖</div><h4 class="font-bold text-gray-900 mb-1">Faham Makna</h4><p class="text-xs text-gray-700/70">Pengajaran hidup</p></div><div class="bg-white rounded-xl p-4 text-center"><div class="text-3xl mb-2">⭐</div><h4 class="font-bold text-gray-900 mb-1">Pahala Besar</h4><p class="text-xs text-gray-700/70">Ganjaran Allah</p></div></div></div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6"><h2 class="text-xl font-bold text-gray-900 mb-4">🎯 😊 Pro Tips Hafal Surah!</h2><div class="space-y-3"><div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">📝</span><div><p class="text-gray-900 font-semibold">Step by step:</p><p class="text-sm text-gray-700/70">Hafal 1 ayat dulu, baru tambah setersnya</p></div></div><div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">🎵</span><div><p class="text-gray-900 font-semibold">Dengan melodi:</p><p class="text-sm text-gray-700/70">Buat rhythm sendiri untuk mudah ingat</p></div></div><div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">📚</span><div><p class="text-gray-900 font-semibold">Faham maksud:</p><p class="text-sm text-gray-700/70">Bila faham meaning, lagi mudah hafal</p></div></div><div class="bg-white rounded-xl p-4 flex items-start gap-3"><span class="text-2xl">⏰</span><div><p class="text-gray-900 font-semibold">Daily practice:</p><p class="text-sm text-gray-700/70">15 minit sehari lebih baik dari 2 jam sekali!</p></div></div></div></div>
+        </main>`
+    };
+    
+    const KAFAQuizPage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-purple-100 to-pink-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+              <div class="text-center mb-6"><h1 class="text-3xl font-bold text-gray-900 mb-2">🎯 KAFAQuiz 🏆</h1><p class="text-lg text-gray-800/80 font-semibold">🧠 Uji pemahaman dengan quiz interaktif! 📝</p><p class="text-sm text-gray-700/70 mt-2">Pilih tahun untuk mula quiz semua subjek KAFA dan monitor kemajuan!</p></div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+              <div class="bg-green-200 border-4 border-green-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">⭐</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Tahun 1</h3><p class="text-gray-700/70 text-sm">120 soalan</p><p class="text-gray-600/60 text-xs">Foundation quiz</p></div>
+              <div class="bg-cyan-200 border-4 border-cyan-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">📚</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Tahun 2</h3><p class="text-gray-700/70 text-sm">120 soalan</p><p class="text-gray-600/60 text-xs">Building knowledge</p></div>
+              <div class="bg-purple-200 border-4 border-purple-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">👑</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Tahun 3</h3><p class="text-gray-700/70 text-sm">120 soalan</p><p class="text-gray-600/60 text-xs">Advanced concepts</p></div>
+              <div class="bg-pink-200 border-4 border-pink-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform md:col-start-1 lg:col-start-auto"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🚀</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Tahun 4</h3><p class="text-gray-700/70 text-sm">120 soalan</p><p class="text-gray-600/60 text-xs">Deep understanding</p></div>
+              <div class="bg-yellow-200 border-4 border-yellow-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🏆</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Tahun 5</h3><p class="text-gray-700/70 text-sm">120 soalan</p><p class="text-gray-600/60 text-xs">Mastery level</p></div>
+            </div>
+            <div class="bg-cyan-50 border-4 border-cyan-200 rounded-3xl p-6 mb-8">
+              <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">🎯 Kenapa Quiz Membantu Belajar?</h2>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">📊</div><h4 class="font-bold text-gray-900 text-center mb-2">Test Pemahaman</h4><p class="text-sm text-gray-700/70 text-center">Ukur sejauh mana fahami</p></div>
+                <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">🎯</div><h4 class="font-bold text-gray-900 text-center mb-2">Identify Gaps</h4><p class="text-sm text-gray-700/70 text-center">Tahu mana yang lemah</p></div>
+                <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">💪</div><h4 class="font-bold text-gray-900 text-center mb-2">Build Confidence</h4><p class="text-sm text-gray-700/70 text-center">Yakin dengan knowledge</p></div>
+                <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">📈</div><h4 class="font-bold text-gray-900 text-center mb-2">Track Progress</h4><p class="text-sm text-gray-700/70 text-center">Monitor improvement</p></div>
+              </div>
+            </div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">🎓 🎯 Pro Tips Quiz Strategy!</h2>
+                <div class="bg-yellow-100 rounded-xl p-4 space-y-3">
+                    <div class="flex items-start gap-2"><span class="text-gray-900">📝</span><p class="text-sm text-gray-800/80"><strong>Prep dengan KAFADeck:</strong> Review cards sebelum quiz untuk confident</p></div>
+                    <div class="flex items-start gap-2"><span class="text-gray-900">🎵</span><p class="text-sm text-gray-800/80"><strong>Hafal dengan KAFAMusic:</strong> Lagu bantu ingat facts penting</p></div>
+                    <div class="flex items-start gap-2"><span class="text-gray-900">⏰</span><p class="text-sm text-gray-800/80"><strong>Take your time:</strong> Baca soalan dengan teliti, jangan rushing</p></div>
+                    <div class="flex items-start gap-2"><span class="text-gray-900">☑️</span><p class="text-sm text-gray-800/80"><strong>Practice makes perfect:</strong> Ulang quiz untuk improve score!</p></div>
+                </div>
+            </div>
+        </main>`
+    };
+    
+    const KAFAJawiGamePage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-yellow-100 to-amber-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+              <div class="text-center mb-6"><h1 class="text-3xl font-bold text-gray-900 mb-2">✍️ KAFAJawi 📝</h1><p class="text-sm text-gray-700/70 mt-2">Pilih jenis permainan dan level untuk mula belajar!</p></div>
+            </div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6 mb-8">
+              <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">🎮 Pilih Jenis Permainan:</h2>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-yellow-200 border-4 border-yellow-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">✏️</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Susun Huruf</h3><p class="text-gray-700/70 text-sm">Susun huruf jadi perkataan</p></div>
+                <div class="bg-purple-200 border-4 border-purple-300 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🔗</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Padanan</h3><p class="text-gray-700/70 text-sm">Padankan Rumi dengan Jawi</p></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                <div class="bg-yellow-100 border-4 border-yellow-300 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🎯</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Level 1</h3><p class="text-gray-700/70 text-sm">3-4 huruf asas</p><div class="mt-2 bg-green-200 rounded-full px-3 py-1 inline-block"><span class="text-xs font-semibold text-gray-900">Mudah</span></div><p class="text-xs text-gray-600/60 mt-2">Contoh: ibu, bapa, buku</p></div>
+                <div class="bg-yellow-100 border-4 border-yellow-300 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🎯</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Level 2</h3><p class="text-gray-700/70 text-sm">4-5 huruf ⸜ك گ⸝</p><div class="mt-2 bg-yellow-200 rounded-full px-3 py-1 inline-block"><span class="text-xs font-semibold text-gray-900">Sederhana</span></div><p class="text-xs text-gray-600/60 mt-2">Contoh: padi, gula, pintu</p></div>
+                <div class="bg-orange-100 border-4 border-orange-300 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🎯</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Level 3</h3><p class="text-gray-700/70 text-sm">5-6 huruf variasi</p><div class="mt-2 bg-yellow-200 rounded-full px-3 py-1 inline-block"><span class="text-xs font-semibold text-gray-900">Sederhana</span></div><p class="text-xs text-gray-600/60 mt-2">Contoh: rumah, jalan, hijau</p></div>
+                <div class="bg-pink-100 border-4 border-pink-300 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🎯</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Level 4</h3><p class="text-gray-700/70 text-sm">5-7 huruf + digraf</p><div class="mt-2 bg-orange-200 rounded-full px-3 py-1 inline-block"><span class="text-xs font-semibold text-gray-900">Sukar</span></div><p class="text-xs text-gray-600/60 mt-2">Contoh: sungai, nyanyi, syarat</p></div>
+                <div class="bg-pink-100 border-4 border-pink-300 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🎯</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Level 5</h3><p class="text-gray-700/70 text-sm">6-8 huruf kompleks</p><div class="mt-2 bg-red-200 rounded-full px-3 py-1 inline-block"><span class="text-xs font-semibold text-gray-900">Sangat Sukar</span></div><p class="text-xs text-gray-600/60 mt-2">Contoh: sekolah, keluarga</p></div>
+            </div>
+            <div class="bg-cyan-50 border-4 border-cyan-200 rounded-3xl p-6">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">✍️ Cara Main Susun Huruf</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">1️⃣</span><div><h4 class="font-bold text-gray-900 mb-1">Pilih Level</h4><p class="text-sm text-gray-700/70">Mulakan dengan Level 1 untuk asas, naik level bila dah mahir</p></div></div></div>
+                    <div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">2️⃣</span><div><h4 class="font-bold text-gray-900 mb-1">Susun Betul</h4><p class="text-sm text-gray-700/70">Susun huruf mengikut ejaan Jawi yang betul</p></div></div></div>
+                    <div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">3️⃣</span><div><h4 class="font-bold text-gray-900 mb-1">Klik Huruf</h4><p class="text-sm text-gray-700/70">Klik huruf dari bawah untuk susun ke ruang jawapan (kanan ke kiri)</p></div></div></div>
+                    <div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">4️⃣</span><div><h4 class="font-bold text-gray-900 mb-1">Terus Belajar</h4><p class="text-sm text-gray-700/70">Kalau salah, cuba lagi! Kalau betul, terus ke perkataan seterusnya</p></div></div></div>
+                </div>
+                <div class="bg-yellow-100 rounded-xl p-4"><h3 class="font-bold text-gray-900 mb-2 flex items-center gap-2">💡 Tips Penting</h3><p class="text-sm text-gray-800/80"><strong>Ingat!</strong> Tulisan Jawi ditulis dari kanan ke kiri. Huruf pertama perkataan diletakkan paling kanan! 🔄</p></div>
+            </div>
+        </main>`
+    };
+    
+    const KamusMiniPage = {
+      components: { SearchIcon },
+      setup() {
+        const searchQuery = ref('');
+        const dictionary = [
+            { word: "Abah", arabic: "أب", meaning: "Ayah / Father" }, { word: "Adik", arabic: "أخ", meaning: "Younger sibling" }, { word: "Akal", arabic: "عقل", meaning: "Mind / Intelligence" }, { word: "Akhir", arabic: "آخر", meaning: "End / Final" }, { word: "Alam", arabic: "عالم", meaning: "World / Universe" }, { word: "Allah", arabic: "الله", meaning: "God" }, { word: "Amal", arabic: "عمل", meaning: "Deed / Action" }, { word: "Amin", arabic: "آمين", meaning: "Amen" }, { word: "Amir", arabic: "أمير", meaning: "Leader / Prince" }, { word: "Angin", arabic: "ريح", meaning: "Wind" }, { word: "Asal", arabic: "أصل", meaning: "Origin / Source" }, { word: "Awak", arabic: "", meaning: "You" }, { word: "Baik", arabic: "حسن", meaning: "Good" }, { word: "Bapa", arabic: "أب", meaning: "Father" }, { word: "Baru", arabic: "جديد", meaning: "New" }, { word: "Batu", arabic: "حجر", meaning: "Stone / Rock" }, { word: "Bawah", arabic: "تحت", meaning: "Below / Under" }, { word: "Benar", arabic: "صحيح", meaning: "True / Correct" }, { word: "Besar", arabic: "كبير", meaning: "Big / Large" }, { word: "Buku", arabic: "كتاب", meaning: "Book" },
+        ];
+        
+        const filteredDictionary = computed(() => {
+            if (!searchQuery.value) return dictionary;
+            const lowerCaseQuery = searchQuery.value.toLowerCase();
+            return dictionary.filter(item => 
+                item.word.toLowerCase().includes(lowerCaseQuery) ||
+                item.meaning.toLowerCase().includes(lowerCaseQuery) ||
+                item.arabic.includes(lowerCaseQuery)
+            );
+        });
+
+        return { searchQuery, filteredDictionary };
+      },
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-green-100 to-emerald-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+              <div class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">📚 Kamus Mini 📖</h1>
+                <p class="text-lg text-gray-800/80 font-semibold">🔍 Cari maksud perkataan dengan cepat! 🌟</p>
+                <p class="text-sm text-gray-700/70 mt-2">Koleksi lengkap perkataan Jawi, Arab dan Bahasa Melayu! 💡✨</p>
+              </div>
+              <div class="relative max-w-2xl mx-auto">
+                <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500/50 w-5 h-5"><search-icon /></div>
+                <input v-model="searchQuery" type="text" placeholder="Cari perkataan..." class="pl-10 pr-4 py-3 w-full rounded-full border-2 border-gray-300/20 focus:border-gray-300/40 bg-white"/>
+              </div>
+            </div>
+            <div class="bg-white border-4 border-green-200 rounded-3xl p-6 mb-8 shadow-lg">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">📖 Kamus Perkataan A-Z</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[600px] overflow-y-auto pr-2">
+                    <div v-if="filteredDictionary.length === 0" class="text-center text-gray-500 py-8 md:col-span-2"><p>Tiada hasil untuk "{{searchQuery}}"</p></div>
+                    <div v-for="(entry, index) in filteredDictionary" :key="index" class="bg-gradient-to-r from-blue-50 to-cyan-50 border-2 border-blue-200 rounded-xl p-4 hover:scale-105 transition-transform cursor-pointer">
+                        <div class="flex justify-between items-start">
+                            <div class="flex-1">
+                                <h3 class="text-lg font-bold text-gray-900">{{ entry.word }}</h3>
+                                <p v-if="entry.arabic" class="text-xl text-purple-600 mb-1">{{ entry.arabic }}</p>
+                                <p class="text-sm text-gray-700/70">{{ entry.meaning }}</p>
+                            </div>
+                            <button class="text-gray-900">→</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>`
+    };
+    
+     const KAFAGuidePage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-blue-100 to-cyan-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+                <div class="text-center mb-6"><h1 class="text-3xl font-bold text-gray-900 mb-2">📖 KAFAGuide 🎓</h1><p class="text-lg text-gray-800/80 font-semibold">Teknik & Strategi</p></div>
+                <div class="bg-white/80 rounded-2xl p-6 mb-6"><h2 class="text-2xl font-bold text-gray-900 text-center mb-2">🎓 KAFAGuide ✅</h2><h3 class="text-lg font-semibold text-gray-900 text-center mb-4">📚 Study Guide untuk Students</h3><p class="text-center text-gray-700/70 mb-4">Teknik study terbaik effective untuk score tinggi! 💡</p><div class="grid grid-cols-3 gap-4"><div class="text-center"><div class="text-3xl font-bold text-gray-900">23</div><div class="text-sm text-gray-700/70">Tips Praktikal</div></div><div class="text-center"><div class="text-3xl font-bold text-gray-900">15</div><div class="text-sm text-gray-700/70">Minit/Hari</div></div><div class="text-center"><div class="text-3xl font-bold text-gray-900">98%</div><div class="text-sm text-gray-700/70">Success Rate</div></div></div></div>
+            </div>
+            <div class="space-y-4 mb-8">
+                <div class="bg-yellow-50 border-4 border-yellow-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-yellow-200 rounded-xl p-3"><span class="text-2xl">📝</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Jadual Belajar Yang Berkesan</h3><p class="text-sm text-gray-700/70">Cara susun jadual study untuk result maksimum</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-green-50 border-4 border-green-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-green-200 rounded-xl p-3"><span class="text-2xl">⏰</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Active Recall Techniques</h3><p class="text-sm text-gray-700/70">Cara study yang scientifically proven effective</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-blue-50 border-4 border-blue-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-blue-200 rounded-xl p-3"><span class="text-2xl">🧠</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Teknik Ingatan Jangka Panjang</h3><p class="text-sm text-gray-700/70">Memory techniques untuk remember forever</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-purple-50 border-4 border-purple-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-purple-200 rounded-xl p-3"><span class="text-2xl">📖</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Exam Preparation Strategy</h3><p class="text-sm text-gray-700/70">Last-minute study tactics yang effective</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-pink-50 border-4 border-pink-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-pink-200 rounded-xl p-3"><span class="text-2xl">💪</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Handle Subjek Yang Lemah</h3><p class="text-sm text-gray-700/70">Strategy tackle subjek yang challenging</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-red-50 border-4 border-red-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-red-200 rounded-xl p-3"><span class="text-2xl">🎵</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Hafal Dengan Lagu</h3><p class="text-sm text-gray-700/70">Power of rhythm untuk ingat Rukun Islam & Iman</p></div><span class="text-gray-900">›</span></div></div>
+            </div>
+            <div class="bg-green-50 border-4 border-green-200 rounded-3xl p-6 mb-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">✅ Start Hari Ini!</h2>
+                <div class="space-y-3"><div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">📚</span><div><h4 class="font-bold text-gray-900 mb-1">Pilih 1 Teknik</h4><p class="text-sm text-gray-700/70">Focus pada satu cara dulu. Consistency beats complexity.</p></div></div></div><div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">⏰</span><div><h4 class="font-bold text-gray-900 mb-1">15 Minit Daily</h4><p class="text-sm text-gray-700/70">Small daily actions = big results over time.</p></div></div></div><div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">🎉</span><div><h4 class="font-bold text-gray-900 mb-1">Celebrate Wins</h4><p class="text-sm text-gray-700/70">Praise effort, bukan just perfection. Build confidence step by step.</p></div></div></div></div>
+            </div>
+        </main>`
+    };
+    
+    const UPKKSchedulePage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+             <div class="bg-gradient-to-br from-purple-100 to-blue-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+                <div class="text-center mb-6">
+                    <h1 class="text-3xl font-bold text-gray-900 mb-2">⭐ UPKK 2025 ⭐</h1>
+                    <p class="text-lg text-gray-800/80">📋 Ujian Penilaian Kelas KAFA Kebangsaan</p>
+                </div>
+                <div class="bg-white/60 rounded-2xl p-6 mb-6">
+                    <h2 class="text-xl font-bold text-center text-gray-900 mb-4">⏰ Countdown ke UPKK 2025</h2>
+                    <p class="text-center text-lg text-gray-800/80 mb-4">Sehingga 17 November 2025 🎯</p>
+                    <p class="text-sm text-center text-gray-700/70">Penyediaan untuk untuk memang terbaik sistem (EPKK) sekadar hasil usaha untuk bersilala yang berlainan!</p>
+                </div>
+            </div>
+            <div class="bg-blue-50 border-4 border-blue-200 rounded-3xl p-6 mb-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">📅 Jadual Peperiksaan UPKK 2025</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full bg-white rounded-xl overflow-hidden">
+                        <thead class="bg-gray-900/10">
+                            <tr><th class="p-3 text-left text-gray-900">Tarikh</th><th class="p-3 text-left text-gray-900">Hari</th><th class="p-3 text-left text-gray-900">Masa</th><th class="p-3 text-left text-gray-900">Subjek</th><th class="p-3 text-left text-gray-900">Tempoh</th><th class="p-3 text-left text-gray-900">Tips Revision</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b"><td class="p-3 text-gray-900">17 November 2025</td><td class="p-3 text-gray-900">Isnin</td><td class="p-3 text-gray-900">7:30 - 3:45 petang</td><td class="p-3"><span class="bg-blue-200 px-3 py-1 rounded-full text-gray-900 font-semibold">Akhlak</span></td><td class="p-3 text-gray-900">1 jam 15 minit</td><td class="p-3 text-gray-700/70 text-sm">Hafal Rukun Fiqah dan sikap adab Islami</td></tr>
+                            <tr class="border-b"><td class="p-3 text-gray-900">17 November 2025</td><td class="p-3 text-gray-900">Isnin</td><td class="p-3 text-gray-900">4:15 - 5:30 petang</td><td class="p-3"><span class="bg-pink-200 px-3 py-1 rounded-full text-gray-900 font-semibold">Adab</span></td><td class="p-3 text-gray-900">1 jam 15 minit</td><td class="p-3 text-gray-700/70 text-sm">Latih sikap harian dan sungkawa</td></tr>
+                            <tr class="border-b"><td class="p-3 text-gray-900">18 November 2025</td><td class="p-3 text-gray-900">Selasa</td><td class="p-3 text-gray-900">2:30 - 3:45 petang</td><td class="p-3"><span class="bg-purple-200 px-3 py-1 rounded-full text-gray-900 font-semibold">Ibadah</span></td><td class="p-3 text-gray-900">1 jam 15 minit</td><td class="p-3 text-gray-700/70 text-sm">Ingat rukun solat dan rukun haji</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6 mb-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-4">💡 Tips Revision Mengikut Subjek</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="bg-yellow-100 rounded-xl p-4"><h3 class="font-bold text-gray-900 mb-2">📝 Jawi</h3><ul class="space-y-1 text-sm text-gray-800/80"><li>✅ Latih tulis huruf kawa setiap hari</li><li>✅ Exum betul perker untuk praktik</li><li>✅ Hafal dua yang karakter utama</li></ul></div>
+                    <div class="bg-blue-100 rounded-xl p-4"><h3 class="font-bold text-gray-900 mb-2">🌍 Bahasa Arab</h3><ul class="space-y-1 text-sm text-gray-800/80"><li>✅ Hafal biasa huruf otak jawi berkombo</li><li>✅ Penjeles personlikasi terkait</li><li>✅ Fasih terus furqan dan pronouns</li></ul></div>
+                    <div class="bg-purple-100 rounded-xl p-4"><h3 class="font-bold text-gray-900 mb-2">🕌 Akhlak</h3><ul class="space-y-1 text-sm text-gray-800/80"><li>✅ Hafal 6/AMAND filem (buku makna)</li><li>✅ Hafal jalur pilh jalway filam</li><li>✅ Fahami silsilah Nabi dan laluan</li></ul></div>
+                    <div class="bg-pink-100 rounded-xl p-4"><h3 class="font-bold text-gray-900 mb-2">🙏 Ibadah</h3><ul class="space-y-1 text-sm text-gray-800/80"><li>✅ Hafal duta otak dan otak senarai</li><li>✅ Ingat cara otak berjanji</li><li>✅ Pahami sidang pergolankan</li></ul></div>
+                </div>
+            </div>
+            <div class="bg-green-50 border-4 border-green-200 rounded-3xl p-6">
+                <h2 class="text-xl font-bold text-gray-900 mb-4">🌟 Strategi Revision Dengan NotaKafa</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-xl p-6 text-center"><div class="text-4xl mb-3">📚</div><h3 class="font-bold text-gray-900 mb-2">Phase 1: Foundation</h3><ul class="text-sm text-gray-800/80 text-left space-y-1"><li>• Study KAFADeck untuk bantu dasar</li><li>• Engage text dalam artwork dan NPPK</li><li>• Organize seluruhna KAFAAttem Teror!</li></ul></div>
+                    <div class="bg-white rounded-xl p-6 text-center"><div class="text-4xl mb-3">💰</div><h3 class="font-bold text-gray-900 mb-2">Phase 2: Memorize</h3><ul class="text-sm text-gray-800/80 text-left space-y-1"><li>• Focus otak untuk studi artistick</li><li>• Aktifkan KAFAMillers ambil identify</li><li>• Play session KAFAthem untuk set</li></ul></div>
+                    <div class="bg-white rounded-xl p-6 text-center"><div class="text-4xl mb-3">🏆</div><h3 class="font-bold text-gray-900 mb-3">Phase 3: Final Prep</h3><ul class="text-sm text-gray-800/80 text-left space-y-1"><li>• Latih matte beratur mana KAFADeck</li><li>• Do composite building apo</li><li>• Chris deri sumber preparation</li></ul></div>
+                </div>
+            </div>
+        </main>`
+    };
+    
+    const TahunPage = {
+        props: ['year'],
+        template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+            <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Kembali ke Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-blue-100 to-purple-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+                <div class="text-center mb-6">
+                    <h1 class="text-3xl font-bold text-gray-900 mb-2">📚 Tahun {{ year }} 🎯</h1>
+                    <p class="text-lg text-gray-800/80 font-semibold">⚡ Consistency beats perfection! 15 minit daily &gt; 2 jam sekali seminggu! 🔥 🏆</p>
+                    <p class="text-sm text-gray-700/70 mt-2">Setiap subjek ada ratusan soalan & jawapan untuk master semua topik! 🧠✨</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                <div class="bg-green-200 border-4 border-green-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">☀️</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Sirah</h3><p class="text-gray-700/70 text-sm">Kisah Nabi & Sahabah</p></div>
+                <div class="bg-cyan-200 border-4 border-cyan-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">💙</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Akidah</h3><p class="text-gray-700/70 text-sm">Rukun Iman & Sifat Allah</p></div>
+                <div class="bg-purple-200 border-4 border-purple-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🕌</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Ibadah</h3><p class="text-gray-700/70 text-sm">Solat, Puasa & Fiqh</p></div>
+                <div class="bg-pink-200 border-4 border-pink-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">❤️</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Adab</h3><p class="text-gray-700/70 text-sm">Akhlak & Etika Harian</p></div>
+                <div class="bg-orange-200 border-4 border-orange-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">🌍</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Bahasa Arab</h3><p class="text-gray-700/70 text-sm">Perkataan & Tatabahasa</p></div>
+                <div class="bg-yellow-200 border-4 border-yellow-400 rounded-3xl p-6 text-center hover:scale-105 transition-transform"><div class="bg-white rounded-2xl p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center"><span class="text-2xl">⛰️</span></div><h3 class="text-xl font-bold text-gray-900 mb-1">Jawi</h3><p class="text-gray-700/70 text-sm">Huruf, Ejaan & Tulisan</p></div>
+            </div>
+             <div class="bg-cyan-50 border-4 border-cyan-200 rounded-3xl p-6 mb-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">💡 Kenapa Belajar Semua Subjek KAFA? 🎓</h2>
+                <p class="text-gray-800/80 mb-4">Setiap subjek KAFA saling berkaitan dan melengkapi untuk membentuk pemahaman Islam yang menyeluruh! 📚</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">☀️</div><h4 class="font-bold text-gray-900 text-center mb-2">Sirah</h4><p class="text-sm text-gray-700/70 text-center">Contoh hidup dari Nabi</p></div>
+                    <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">💙</div><h4 class="font-bold text-gray-900 text-center mb-2">Akidah</h4><p class="text-sm text-gray-700/70 text-center">Foundation kepercayaan</p></div>
+                    <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">🕌</div><h4 class="font-bold text-gray-900 text-center mb-2">Ibadah</h4><p class="text-sm text-gray-700/70 text-center">Cara betul beribadah</p></div>
+                    <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">❤️</div><h4 class="font-bold text-gray-900 text-center mb-2">Adab</h4><p class="text-sm text-gray-700/70 text-center">Akhlak dalam hidup</p></div>
+                    <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">🌍</div><h4 class="font-bold text-gray-900 text-center mb-2">Bahasa Arab</h4><p class="text-sm text-gray-700/70 text-center">Bahasa Al-Quran</p></div>
+                    <div class="bg-white rounded-xl p-4"><div class="text-3xl mb-2 text-center">⛰️</div><h4 class="font-bold text-gray-900 text-center mb-2">Jawi</h4><p class="text-sm text-gray-700/70 text-center">Tulisan warisan</p></div>
+                </div>
+            </div>
+            <div class="bg-yellow-50 border-4 border-yellow-200 rounded-3xl p-6">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">🏆 Pro Tip untuk Parents!</h2>
+                <div class="bg-yellow-100 rounded-xl p-4"><p class="text-gray-800/80 mb-2">👉 Start dengan subjek yang anak paling minat, then slowly introduce yang lain. <span class="font-bold">Consistency beats perfection!</span> 15 minit daily &gt; 2 jam sekali seminggu! 🔥</p></div>
+            </div>
+        </main>`
+    };
+    
+    const ParentGuidePage = {
+      template: `
+        <main class="max-w-5xl mx-auto px-4 py-8">
+          <router-link to="/"><app-button variant="outline" class="mb-6"><home-icon /><span class="ml-2">Dashboard</span></app-button></router-link>
+            <div class="bg-gradient-to-br from-purple-100 to-pink-100 border-4 border-gray-300/20 rounded-3xl p-8 mb-8">
+                <div class="text-center mb-6">
+                    <h1 class="text-3xl font-bold text-gray-900 mb-2">👨‍👩‍👧‍👦 Parent Guide 🎯</h1>
+                    <p class="text-lg text-gray-800/80 font-semibold">Tips & Strategi</p>
+                </div>
+                <div class="bg-white/80 rounded-2xl p-6 mb-6">
+                    <h2 class="text-2xl font-bold text-gray-900 text-center mb-4">Bantu Anak Cemerlang KAFA ⭐</h2>
+                    <p class="text-center text-gray-700/70 mb-4">Teknik terbukti dari 1000+ keluarga yang anak mereka berjaya dalam KAFA</p>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="text-center"><div class="text-3xl font-bold text-gray-900">15</div><div class="text-sm text-gray-700/70">Minit/Hari</div></div>
+                        <div class="text-center"><div class="text-3xl font-bold text-gray-900">16</div><div class="text-sm text-gray-700/70">Tips Praktikal</div></div>
+                        <div class="text-center"><div class="text-3xl font-bold text-gray-900">98%</div><div class="text-sm text-gray-700/70">Success Rate</div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="space-y-4 mb-8">
+                <div class="bg-yellow-50 border-4 border-yellow-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-yellow-200 rounded-xl p-3"><span class="text-2xl">📝</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Ajar Jawi Tanpa Stress</h3><p class="text-sm text-gray-700/70">5 cara mudah untuk anak cepat belajar Jawi</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-green-50 border-4 border-green-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-green-200 rounded-xl p-3"><span class="text-2xl">⏰</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Hafal Doa dalam 7 Hari</h3><p class="text-sm text-gray-700/70">System terbukti untuk hafal doa cepat</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-blue-50 border-4 border-blue-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-blue-200 rounded-xl p-3"><span class="text-2xl">📖</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Ingat Cerita Sirah</h3><p class="text-sm text-gray-700/70">Teknik "Ulang + Tanya" untuk long-term memory</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-purple-50 border-4 border-purple-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-purple-200 rounded-xl p-3"><span class="text-2xl">🗣️</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Sebutan Arab Betul</h3><p class="text-sm text-gray-700/70">Ajar pronunciation tanpa tajwid rumit</p></div><span class="text-gray-900">›</span></div></div>
+                <div class="bg-pink-50 border-4 border-pink-200 rounded-2xl p-4 hover:scale-105 transition-transform cursor-pointer"><div class="flex items-center gap-3"><div class="bg-pink-200 rounded-xl p-3"><span class="text-2xl">🎵</span></div><div class="flex-1"><h3 class="font-bold text-gray-900">Hafal Dengan Lagu</h3><p class="text-sm text-gray-700/70">Power of rhythm untuk ingat Rukun Islam & Iman</p></div><span class="text-gray-900">›</span></div></div>
+            </div>
+            <div class="bg-green-50 border-4 border-green-200 rounded-3xl p-6 mb-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">✅ Start Hari Ini!</h2>
+                <div class="space-y-3"><div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">📚</span><div><h4 class="font-bold text-gray-900 mb-1">Pilih 1 Teknik</h4><p class="text-sm text-gray-700/70">Jangan try semua sekaligus. Focus pada satu cara dulu.</p></div></div></div><div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">⏰</span><div><h4 class="font-bold text-gray-900 mb-1">15 Minit Daily</h4><p class="text-sm text-gray-700/70">Consistency beats intensity. Small daily actions = big results.</p></div></div></div><div class="bg-white rounded-xl p-4"><div class="flex items-start gap-3"><span class="text-2xl">🎉</span><div><h4 class="font-bold text-gray-900 mb-1">Celebrate Wins</h4><p class="text-sm text-gray-700/70">Praise effort, bukan perfection. "Good try" lebih baik dari "Salah!"</p></div></div></div></div>
+            </div>
+        </main>`
+    };
+    
+    const ZikirAppPage = {
+      components: { MenuIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, ShuffleIcon, RepeatIcon, VolumeIcon },
+      setup() {
+        const playlist = [
+            { id: 1, title: "Alhamdulillah", subtitle: "الحمد لله", duration: "2:05", active: true }, { id: 2, title: "Salawat Adzimiyyah", subtitle: "", duration: "3:12" }, { id: 3, title: "Astaghfirullah", subtitle: "أستغفر الله", duration: "2:45" }, { id: 4, title: "Allahu Akbar", subtitle: "الله أكبر", duration: "1:58" }, { id: 5, title: "Allahumma Salli ala Muhammad", subtitle: "اللهم صلِّ على محمد", duration: "3:30" }, { id: 6, title: "Salawat Anwar", subtitle: "", duration: "2:22" }, { id: 7, title: "Hasbunallahu wa Nimal Wakeel", subtitle: "حسبنا الله ونعم الوكيل", duration: "2:15" },
+        ];
+        return { playlist };
+      },
+      template: `
+        <div class="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 text-white" style="background-image: url('data:image/svg+xml,%3Csvg width=\\'60\\' height=\\'60\\' viewBox=\\'0 0 60 60\\' xmlns=\\'http://www.w3.org/2000/svg\\'%3E%3Cg fill=\\'none\\' fill-rule=\\'evenodd\\'%3E%3Cg fill=\\'%239C92AC\\' fill-opacity=\\'0.05\\'%3E%3Cpath d=\\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')">
+            <main class="max-w-5xl mx-auto px-4 py-8">
+                <div class="flex justify-between items-center mb-6">
+                    <router-link to="/"><app-button variant="outline" class="bg-gray-800/50 hover:bg-gray-700 text-white border-gray-700"><home-icon /><span class="ml-2">NotaKafa</span></app-button></router-link>
+                    <app-button variant="ghost" class="text-white"><menu-icon /><span class="ml-2">Scroll to Playlist</span></app-button>
+                </div>
+                <div class="text-center mb-8">
+                    <div class="flex items-center justify-center gap-2 mb-2"><span class="text-3xl">🌙</span><h1 class="text-3xl font-bold">ZikirApp</h1><span class="text-3xl">⭐</span></div>
+                    <p class="text-sm text-gray-300">Zikir untuk Ketenangan Jiwa</p>
+                </div>
+                <div class="bg-gradient-to-br from-gray-800/80 to-gray-900/80 backdrop-blur-lg border-2 border-purple-500/30 rounded-3xl p-8 mb-8 shadow-2xl">
+                    <div class="flex justify-center mb-6">
+                        <div class="relative"><div class="bg-gradient-to-br from-purple-500 to-indigo-600 rounded-3xl p-12 shadow-lg border-4 border-purple-400/50"><div class="text-center"><div class="text-5xl mb-2">🌙</div><div class="text-3xl">🎵</div></div></div><div class="absolute -top-2 -right-2 text-2xl">⭐</div></div>
+                    </div>
+                    <div class="text-center mb-6">
+                        <h2 class="text-2xl font-bold mb-2">Alhamdulillah</h2>
+                        <p class="text-xl text-gray-300 mb-1">الحمد لله</p>
+                        <p class="text-sm text-gray-400 italic">Segala puji bagi Allah</p>
+                    </div>
+                    <button class="w-full max-w-xs mx-auto mb-6 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-full py-3 flex justify-center">Tasbih & Pujian</button>
+                    <div class="mb-6">
+                        <div class="flex justify-between text-sm text-gray-400 mb-2"><span>0:00</span><span>2:05</span></div>
+                        <div class="w-full bg-gray-700 rounded-full h-2"><div class="bg-purple-500 h-2 rounded-full" style="width: 30%"></div></div>
+                    </div>
+                    <div class="flex justify-center items-center gap-4 mb-6">
+                        <app-button variant="ghost" size="icon" class="text-gray-400 hover:text-white hover:bg-gray-700 rounded-full"><shuffle-icon /></app-button>
+                        <app-button variant="ghost" size="icon" class="text-gray-300 hover:text-white hover:bg-gray-700 rounded-full"><skip-back-icon /></app-button>
+                        <app-button size="icon" class="bg-purple-600 hover:bg-purple-700 rounded-full w-16 h-16"><play-icon /></app-button>
+                        <app-button variant="ghost" size="icon" class="text-gray-300 hover:text-white hover:bg-gray-700 rounded-full"><skip-forward-icon /></app-button>
+                        <app-button variant="ghost" size="icon" class="text-gray-400 hover:text-white hover:bg-gray-700 rounded-full"><repeat-icon /></app-button>
+                    </div>
+                    <div class="flex items-center justify-center gap-3">
+                        <volume-icon /><div class="w-32 bg-gray-700 rounded-full h-1.5"><div class="bg-white h-1.5 rounded-full" style="width: 70%"></div></div><span class="text-sm text-gray-400">70</span>
+                    </div>
+                </div>
+                <div class="bg-gradient-to-br from-gray-800/60 to-gray-900/60 backdrop-blur-lg border-2 border-purple-500/20 rounded-3xl p-6 shadow-xl">
+                    <div class="flex items-center gap-2 mb-4"><menu-icon /><h3 class="text-lg font-bold">Playlist (91 lagu)</h3></div>
+                    <div class="space-y-2 max-h-96 overflow-y-auto">
+                        <div v-for="track in playlist" :key="track.id" :class="['p-4 rounded-xl cursor-pointer transition-all', track.active ? 'bg-purple-600 hover:bg-purple-700' : 'bg-gray-700/50 hover:bg-gray-700']">
+                            <div class="flex items-center gap-4">
+                                <div class="bg-gray-600/50 rounded-lg w-10 h-10 flex items-center justify-center text-sm font-bold">{{ track.id }}</div>
+                                <div class="flex-1">
+                                    <h4 class="font-semibold">{{ track.title }}</h4>
+                                    <p v-if="track.subtitle" class="text-sm text-gray-300">{{ track.subtitle }}</p>
+                                </div>
+                                <span class="text-sm text-gray-400">{{ track.duration }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>`
+    };
+
+    const NotFoundPage = { 
+        template: `
+        <div class="flex min-h-screen items-center justify-center bg-gray-100">
+            <div class="text-center">
+                <h1 class="mb-4 text-4xl font-bold">404</h1>
+                <p class="mb-4 text-xl text-gray-600">Oops! Page not found</p>
+                <router-link to="/" class="text-blue-500 underline hover:text-blue-700">Return to Home</router-link>
+            </div>
+        </div>`
+    };
+
+    // --- App Layout & Router ---
+    const AppLayout = {
+      components: { AppHeader },
+      template: `
+        <div class="min-h-screen bg-gray-50">
+          <app-header />
+          <router-view />
+        </div>`
+    };
+    
+    const routes = [
+      { 
+        path: '/', 
+        component: AppLayout,
+        children: [
+          { path: '', component: HomePage },
+          { path: 'jawi-deck', component: JAWIDeckPage },
+          { path: 'arab-deck', component: ARABDeckPage },
+          { path: 'tahun/:year', component: TahunPage, props: true },
+          { path: 'upkk-schedule', component: UPKKSchedulePage },
+          { path: 'kafa-music', component: KAFAMusicPage },
+          { path: 'kafa-story', component: KAFAStoryPage },
+          { path: 'kafa-hafaz', component: KAFAHafazPage },
+          { path: 'kafa-quiz', component: KAFAQuizPage },
+          { path: 'kafa-jawi', component: KAFAJawiGamePage },
+          { path: 'parent-guide', component: ParentGuidePage },
+          { path: 'kafa-guide', component: KAFAGuidePage },
+          { path: 'zikir-app', component: ZikirAppPage },
+          { path: 'kamus-mini', component: KamusMiniPage },
+        ]
+      },
+      { path: '/:pathMatch(.*)*', component: NotFoundPage }
+    ];
+
+    const router = createRouter({ history: createMemoryHistory(), routes });
+    
+    const app = createApp(AppLayout);
+    app.component('app-button', AppButton);
+    app.component('home-icon', HomeIcon);
+    app.component('search-icon', SearchIcon);
+    app.component('menu-icon', MenuIcon);
+    app.component('play-icon', PlayIcon);
+    app.component('skip-back-icon', SkipBackIcon);
+    app.component('skip-forward-icon', SkipForwardIcon);
+    app.component('shuffle-icon', ShuffleIcon);
+    app.component('repeat-icon', RepeatIcon);
+    app.component('volume-icon', VolumeIcon);
+    
+    app.use(router);
+    app.mount('#app');
+  </script>
+</body>
+</html>
+
